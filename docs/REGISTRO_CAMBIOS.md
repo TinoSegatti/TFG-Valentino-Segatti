@@ -17,6 +17,23 @@ Formato sugerido por entrada:
 
 ## Entradas
 
+### 2026-12-30 — HU-004: cambio de contraseña desde el perfil
+- **Autor/agente:** Claude Code (Opus 5.5)
+- **Qué:** `PUT /api/usuarios/password` (autenticado). Exige la contraseña actual (400 si no
+  coincide), aplica la misma política que el registro (8+, mayúscula y número), rechaza que la
+  nueva sea igual a la actual y las cuentas solo-Google (sin hash). Revoca todas las sesiones
+  (`revocarSesiones` + `tokenVersionCache.invalidar`) y devuelve un JWT nuevo para que la sesión
+  actual siga. Audita `CAMBIO_PASSWORD` sin datos. Rate limit: 5 por minuto por IP (el filtro ahora
+  también cuenta PUT). Frontend: sección "Seguridad" en Mi perfil (`CambiarPasswordComponent`).
+- **Archivos principales:** `CredencialesUsuarioService`, `UsuarioAuthRestController`,
+  `CambiarPasswordRequest`, `RateLimitFilter`, `AccionAuditoria`;
+  `features/perfil/cambiar-password.component.ts`, `reforma-api.service.ts`, `auditoria.model.ts`.
+- **Tests:** backend 348/348 en verde (7 nuevos). Frontend: los 4 specs nuevos pasan;
+  `compra.model.spec.ts` (4 fallos de redondeo) y `compra-detalle.component.spec.ts` (no compila:
+  `onCampoInput` y campos de `LineaDetalleUi`) ya estaban rotos antes de este cambio.
+- **Pendiente:** arreglar los dos specs
+  de compras.
+
 ### 2026-07-09 — Robustez pre-commit: pooling, caches, idempotencia y rate limiting
 - **Autor/agente:** Claude Code (Fable 5)
 - **Qué:** auditoría de concurrencia/carga previa al commit del backlog y endurecimiento
