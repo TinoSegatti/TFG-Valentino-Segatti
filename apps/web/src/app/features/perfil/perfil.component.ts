@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { ReformaApiService } from '../../data/api/reforma-api.service';
 import { Perfil } from '../../data/models/usuario.model';
 import { AccountNavComponent } from '../../shared/account-nav.component';
+import { CambiarPasswordComponent } from './cambiar-password.component';
 import { PersonalizacionComponent } from './personalizacion.component';
 
 const ROL_LABEL: Record<string, string> = {
@@ -15,7 +16,7 @@ const ROL_LABEL: Record<string, string> = {
 @Component({
   selector: 'app-perfil',
   standalone: true,
-  imports: [AccountNavComponent, PersonalizacionComponent, RouterLink],
+  imports: [AccountNavComponent, CambiarPasswordComponent, PersonalizacionComponent, RouterLink],
   template: `
     <app-account-nav />
 
@@ -70,6 +71,8 @@ const ROL_LABEL: Record<string, string> = {
             }
           </section>
         </div>
+
+        <app-cambiar-password />
 
         <app-personalizacion />
         }

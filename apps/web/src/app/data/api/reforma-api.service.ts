@@ -128,6 +128,14 @@ export class ReformaApiService {
     return this.http.get<Perfil>(`${this.base}/api/usuarios/perfil`);
   }
 
+  /** HU-004: cambia la contraseña; devuelve un JWT nuevo (las demás sesiones quedan revocadas). */
+  cambiarPassword(passwordActual: string, nuevaPassword: string): Observable<AuthResponse> {
+    return this.http.put<AuthResponse>(`${this.base}/api/usuarios/password`, {
+      passwordActual,
+      nuevaPassword,
+    });
+  }
+
   // === Preferencias de UI (Personalización: fondo + cortina) ===
   getPreferenciasUi(): Observable<PreferenciasUi> {
     return this.http.get<PreferenciasUi>(`${this.base}/api/usuarios/preferencias`);
