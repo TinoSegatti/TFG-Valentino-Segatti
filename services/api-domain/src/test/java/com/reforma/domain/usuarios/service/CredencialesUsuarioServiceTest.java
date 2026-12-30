@@ -13,6 +13,8 @@ import com.reforma.domain.auditoria.domain.AccionAuditoria;
 import com.reforma.domain.auditoria.dto.AuditoriaEvento;
 import com.reforma.domain.auditoria.service.AuditoriaService;
 import com.reforma.domain.auth.jwt.TokenJwtServicio;
+import com.reforma.domain.auth.jwt.TokenVersionCache;
+import com.reforma.domain.usuarios.dto.CambiarPasswordRequest;
 import com.reforma.domain.usuarios.dto.LoginRequest;
 import com.reforma.domain.usuarios.dto.RegistroRequest;
 import com.reforma.domain.usuarios.email.EmailNotificacionService;
@@ -42,6 +44,7 @@ class CredencialesUsuarioServiceTest {
     @Mock private AuditoriaService auditoriaService;
     @Mock private TokenSeguridadService tokenSeguridadService;
     @Mock private EmailNotificacionService emailNotificacionService;
+    @Mock private TokenVersionCache tokenVersionCache;
 
     @InjectMocks private CredencialesUsuarioService servicio;
 
@@ -171,6 +174,71 @@ class CredencialesUsuarioServiceTest {
 
         verify(auditoriaService, never()).registrar(any());
         verify(auditoriaService, never()).registrarIndependiente(any());
+    }
+
+    // ---------- cambiarPassword (HU-004) ----------
+
+    @Test
+    @DisplayName("cambiarPassword: actual correcta → nuevo hash, revoca sesiones, audita y devuelve JWT nuevo")
+    void cambiarPassword_ok() {
+        var usuario = usuarioActivoVerificado();
+        when(usuarioRepository.findById("u_1")).thenReturn(Optional.of(usuario));
+        when(passwordEncoder.matches("Actual123", "hash")).thenReturn(true);
+        when(passwordEncoder.encode("Nueva1234")).thenReturn("hash-nuevo");
+        when(tokenJwtServicio.generarToken(usuario)).thenReturn("jwt-nuevo");
+
+        var respuesta = servicio.cambiarPassword(
+                "u_1", new CambiarPasswordRequest("Actual123", "Nueva1234"));
+
+        assertThat(usuario.getPasswordHash()).isEqualTo("hash-nuevo");
+        assertThat(usuario.getTokenVersion()).isEqualTo(1);
+        assertThat(respuesta.token()).isEqualTo("jwt-nuevo");
+        verify(tokenVersionCache).invalidar("u_1");
+        verify(auditoriaService).registrar(eventoCaptor.capture());
+        assertThat(eventoCaptor.getValue().accion()).isEqualTo(AccionAuditoria.CAMBIO_PASSWORD);
+        assertThat(eventoCaptor.getValue().datosNuevos()).isNull();
+    }
+
+    @Test
+    @DisplayName("cambiarPassword: actual incorrecta → 400 y no toca nada")
+    void cambiarPassword_actualIncorrecta() {
+        var usuario = usuarioActivoVerificado();
+        when(usuarioRepository.findById("u_1")).thenReturn(Optional.of(usuario));
+        when(passwordEncoder.matches("Mala1234", "hash")).thenReturn(false);
+
+        assertThatThrownBy(() -> servicio.cambiarPassword(
+                        "u_1", new CambiarPasswordRequest("Mala1234", "Nueva1234")))
+                .isInstanceOfSatisfying(ResponseStatusException.class, e -> assertThat(e.getStatusCode())
+                        .isEqualTo(HttpStatus.BAD_REQUEST));
+
+        assertThat(usuario.getPasswordHash()).isEqualTo("hash");
+        verify(tokenVersionCache, never()).invalidar(anyString());
+        verify(auditoriaService, never()).registrar(any());
+    }
+
+    @Test
+    @DisplayName("cambiarPassword: nueva igual a la actual → 400")
+    void cambiarPassword_igualALaActual() {
+        when(usuarioRepository.findById("u_1")).thenReturn(Optional.of(usuarioActivoVerificado()));
+        when(passwordEncoder.matches("Actual123", "hash")).thenReturn(true);
+
+        assertThatThrownBy(() -> servicio.cambiarPassword(
+                        "u_1", new CambiarPasswordRequest("Actual123", "Actual123")))
+                .isInstanceOf(ResponseStatusException.class);
+        verify(passwordEncoder, never()).encode(anyString());
+    }
+
+    @Test
+    @DisplayName("cambiarPassword: cuenta solo con Google (sin hash) → 400")
+    void cambiarPassword_cuentaGoogle() {
+        var usuario = usuarioActivoVerificado();
+        usuario.setPasswordHash(null);
+        when(usuarioRepository.findById("u_1")).thenReturn(Optional.of(usuario));
+
+        assertThatThrownBy(() -> servicio.cambiarPassword(
+                        "u_1", new CambiarPasswordRequest("Actual123", "Nueva1234")))
+                .isInstanceOf(ResponseStatusException.class);
+        verify(passwordEncoder, never()).matches(anyString(), anyString());
     }
 
     private static Usuario usuarioActivoVerificado() {

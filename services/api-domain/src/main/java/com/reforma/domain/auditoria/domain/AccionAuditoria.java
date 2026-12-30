@@ -16,6 +16,8 @@ public enum AccionAuditoria {
     REENVIO_VERIFICACION,
     SOLICITUD_RESET,
     RESET_PASSWORD,
+    // HU-004 — cambio de contraseña desde el perfil
+    CAMBIO_PASSWORD,
     // Etapa 3–4 — empleados (reservadas)
     CREAR_EMPLEADO,
     ACEPTAR_INVITACION,

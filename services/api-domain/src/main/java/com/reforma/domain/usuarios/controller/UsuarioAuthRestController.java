@@ -4,6 +4,7 @@ package com.reforma.domain.usuarios.controller;
 
 import com.reforma.domain.auth.SecurityUtils;
 import com.reforma.domain.usuarios.dto.AuthResponse;
+import com.reforma.domain.usuarios.dto.CambiarPasswordRequest;
 import com.reforma.domain.usuarios.dto.ConfirmarResetRequest;
 import com.reforma.domain.usuarios.dto.LoginRequest;
 import com.reforma.domain.usuarios.dto.PerfilResponse;
@@ -66,6 +67,12 @@ public class UsuarioAuthRestController {
     public PreferenciasUiResponse actualizarPreferencias(
             @Valid @RequestBody PreferenciasUiRequest request) {
         return preferenciasUiService.actualizar(SecurityUtils.requireUserId(), request);
+    }
+
+    /** HU-004: cambia la contraseña, cierra las demás sesiones y devuelve un JWT nuevo. */
+    @PutMapping("/password")
+    public AuthResponse cambiarPassword(@Valid @RequestBody CambiarPasswordRequest request) {
+        return credencialesUsuarioService.cambiarPassword(SecurityUtils.requireUserId(), request);
     }
 
     @PostMapping("/verificar-email")

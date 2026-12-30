@@ -4,10 +4,12 @@ import com.reforma.domain.auditoria.domain.AccionAuditoria;
 import com.reforma.domain.auditoria.dto.AuditoriaEvento;
 import com.reforma.domain.auditoria.service.AuditoriaService;
 import com.reforma.domain.auth.jwt.TokenJwtServicio;
+import com.reforma.domain.auth.jwt.TokenVersionCache;
 import com.reforma.domain.common.domain.PlanSuscripcion;
 import com.reforma.domain.common.domain.TipoUsuario;
 import com.reforma.domain.common.util.IdGenerator;
 import com.reforma.domain.usuarios.dto.AuthResponse;
+import com.reforma.domain.usuarios.dto.CambiarPasswordRequest;
 import com.reforma.domain.usuarios.dto.LoginRequest;
 import com.reforma.domain.usuarios.dto.RegistroRequest;
 import com.reforma.domain.usuarios.dto.UsuarioResponse;
@@ -40,6 +42,7 @@ public class CredencialesUsuarioService {
     private final AuditoriaService auditoriaService;
     private final TokenSeguridadService tokenSeguridadService;
     private final EmailNotificacionService emailNotificacionService;
+    private final TokenVersionCache tokenVersionCache;
 
     @Transactional
     public Map<String, Object> registrarUsuario(RegistroRequest request) {
@@ -118,5 +121,39 @@ public class CredencialesUsuarioService {
                 .descripcion("Inicio de sesión")
                 .build());
         return new AuthResponse(UsuarioResponse.from(usuario), token);
+    }
+
+    /**
+     * HU-004: cambio de contraseña por iniciativa del usuario autenticado. Revoca todas las
+     * sesiones abiertas y devuelve un JWT nuevo, así el usuario sigue en la sesión actual.
+     */
+    @Transactional
+    public AuthResponse cambiarPassword(String idUsuario, CambiarPasswordRequest request) {
+        var usuario = usuarioRepository
+                .findById(idUsuario)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sesión inválida"));
+        if (usuario.getPasswordHash() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "La cuenta ingresa con Google y no tiene contraseña propia");
+        }
+        if (!passwordEncoder.matches(request.passwordActual(), usuario.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La contraseña actual no es correcta");
+        }
+        if (request.nuevaPassword().equals(request.passwordActual())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "La nueva contraseña debe ser distinta de la actual");
+        }
+        usuario.setPasswordHash(passwordEncoder.encode(request.nuevaPassword()));
+        usuario.revocarSesiones();
+        tokenVersionCache.invalidar(usuario.getId());
+        // Sin contraseñas en datosNuevos: solo queda constancia del evento.
+        auditoriaService.registrar(AuditoriaEvento.builder()
+                .idUsuario(usuario.getId())
+                .tablaOrigen(TABLA_USUARIOS)
+                .idRegistro(usuario.getId())
+                .accion(AccionAuditoria.CAMBIO_PASSWORD)
+                .descripcion("Cambio de contraseña desde el perfil")
+                .build());
+        return new AuthResponse(UsuarioResponse.from(usuario), tokenJwtServicio.generarToken(usuario));
     }
 }

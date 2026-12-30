@@ -51,6 +51,19 @@ class RateLimitFilterTest {
     }
 
     @Test
+    @DisplayName("PUT /api/usuarios/password (HU-004) se limita a 5 por minuto")
+    void cambioPasswordLimitado() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            var put = post("/api/usuarios/password", "5.5.5.5");
+            put.setMethod("PUT");
+            assertThat(ejecutar(put)).isEqualTo(200);
+        }
+        var sexto = post("/api/usuarios/password", "5.5.5.5");
+        sexto.setMethod("PUT");
+        assertThat(ejecutar(sexto)).isEqualTo(429);
+    }
+
+    @Test
     @DisplayName("paths no listados y métodos GET no se filtran")
     void soloPostsSensibles() throws Exception {
         for (int i = 0; i < 50; i++) {

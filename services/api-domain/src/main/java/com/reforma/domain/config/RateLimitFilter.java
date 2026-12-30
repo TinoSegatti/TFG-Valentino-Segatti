@@ -38,9 +38,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
 
-    /** Límite de requests POST por IP por minuto, por endpoint. */
+    /** Límite de requests POST/PUT por IP por minuto, por endpoint. */
     private static final Map<String, Integer> LIMITES_POR_PATH = Map.of(
             "/api/usuarios/login", 10,
+            // HU-004: frena intentos de adivinar la contraseña actual con un token robado.
+            "/api/usuarios/password", 5,
             "/api/usuarios/registro", 5,
             "/api/usuarios/solicitar-reset", 3,
             "/api/usuarios/reenviar-verificacion", 3,
@@ -63,7 +65,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return !habilitado
-                || !"POST".equalsIgnoreCase(request.getMethod())
+                || !("POST".equalsIgnoreCase(request.getMethod())
+                        || "PUT".equalsIgnoreCase(request.getMethod()))
                 || !LIMITES_POR_PATH.containsKey(request.getRequestURI());
     }
 
